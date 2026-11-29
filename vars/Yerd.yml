@@ -1,0 +1,3 @@
+yerd_urls:
+  Archlinux: https://github.com/forjedio/yerd/releases/download/v2.1.0/Yerd_Linux_x86_64_v2-1-0.pkg.tar.zst
+  RedHat: https://github.com/forjedio/yerd/releases/download/v2.1.0/Yerd_Linux_x86_64_v2-1-0.rpm

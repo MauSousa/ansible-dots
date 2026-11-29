@@ -1,0 +1,46 @@
+---
+
+- name: Configure git
+  hosts: localhost
+  vars_files:
+    - ../vars/Git.yml
+  tasks:
+    - name: Set global git user name
+      community.general.git_config:
+        name: user.name
+        scope: global
+        value: "{{ information.name }}"
+
+    - name: Set global git user email
+      community.general.git_config:
+        name: user.email
+        scope: global
+        value: "{{ information.email }}"
+
+    - name: Set the default branch for new repositories
+      community.general.git_config:
+        name: init.defaultBranch
+        scope: global
+        value: main
+
+    - name: Set the git editor
+      community.general.git_config:
+        name: core.editor
+        scope: global
+        value: nvim
+
+    - name: Set the graph log alias
+      community.general.git_config:
+        name: alias.lg
+        scope: global
+        value: >-
+          log --graph --abbrev-commit --decorate
+          --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset)
+          %C(blue)%s%C(reset) %C(bold red)- %an%C(reset)%C(bold yellow)%d%C(reset)'
+          --all
+
+    - name: Set the short status alias
+      community.general.git_config:
+        name: alias.s
+        scope: global
+        value: status -s -b

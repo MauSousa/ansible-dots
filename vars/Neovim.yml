@@ -1,0 +1,8 @@
+---
+neovim_repo: "https://github.com/neovim/neovim.git"
+neovim_branch: master
+neovim_src_dir: /usr/local/src/neovim
+neovim_install_prefix: /usr
+neovim_supported_families:
+  - Archlinux
+  - RedHat

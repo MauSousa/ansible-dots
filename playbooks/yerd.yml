@@ -1,0 +1,44 @@
+---
+
+- name: Yerd installation
+  hosts: localhost
+  become: true
+  vars_files:
+    - ../vault/secrets.yml
+    - ../vars/Yerd.yml
+  tasks:
+    - name: Gather installed packages
+      ansible.builtin.package_facts:
+        manager: auto
+      when: ansible_facts['os_family'] in yerd_urls
+
+    - name: Download yerd package
+      ansible.builtin.get_url:
+        url: "{{ yerd_urls[ansible_facts['os_family']] }}"
+        dest: "/tmp/{{ yerd_urls[ansible_facts['os_family']] | urlsplit('path') | basename }}"
+        mode: "0644"
+      register: yerd_download
+      when:
+        - ansible_facts['os_family'] in yerd_urls
+        - "'yerd' not in ansible_facts['packages'] | default({})"
+
+    - name: Install yerd from RPM
+      ansible.builtin.dnf:
+        name: "{{ yerd_download.dest }}"
+        state: present
+        disable_gpg_check: true
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - "'yerd' not in ansible_facts['packages'] | default({})"
+        - not ansible_check_mode
+
+    - name: Install yerd from package archive
+      # ansible-lint 26 crashes validating pacman's @dataclass options against
+      # ansible-core 2.20; skip only the args rule for this task.
+      community.general.pacman:  # noqa: args
+        name: "{{ yerd_download.dest }}"
+        state: present
+      when:
+        - ansible_facts['os_family'] == 'Archlinux'
+        - "'yerd' not in ansible_facts['packages'] | default({})"
+        - not ansible_check_mode

@@ -1,0 +1,15 @@
+---
+
+- name: Packages Installation
+  hosts: localhost
+  become: true
+  vars_files:
+    - ../vault/secrets.yml
+  tasks:
+    - name: Load packages list for {{ ansible_facts['os_family'] }}
+      ansible.builtin.include_vars: "../vars/{{ ansible_facts['os_family'] }}.yml"
+
+    - name: Install package
+      ansible.builtin.package:
+        name: "{{ packages }}"
+        state: present

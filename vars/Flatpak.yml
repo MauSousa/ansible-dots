@@ -1,0 +1,14 @@
+flatpaks:
+  - com.github.AmatCoder.mednaffe
+  - com.github.Murmele.Gittyup
+  - com.github.tchx84.Flatseal
+  - com.jetpackduba.Gitnuro
+  - com.usebruno.Bruno
+  - io.beekeeperstudio.Studio
+  - io.dbeaver.DBeaverCommunity
+  - io.github.ungoogled_software.ungoogled_chromium
+  - org.fedoraproject.MediaWriter
+  - org.gnome.gitg
+  - org.remmina.Remmina
+  - org.telegram.desktop
+  - org.chromium.Chromium

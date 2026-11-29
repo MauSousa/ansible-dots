@@ -1,0 +1,55 @@
+---
+
+- name: VS Code installation
+  hosts: localhost
+  become: true
+  vars_files:
+    - ../vault/secrets.yml
+    - ../vars/Vscode.yml
+  tasks:
+    - name: Check if VS Code is installed
+      ansible.builtin.stat:
+        path: /usr/bin/code
+      register: vscode_binary
+
+    - name: Download VS Code archive
+      ansible.builtin.get_url:
+        url: "{{ vscode_url }}"
+        dest: /tmp/vscode.tar.gz
+        mode: "0644"
+        timeout: 600
+      register: vscode_download
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - not vscode_binary.stat.exists
+
+    - name: Create VS Code installation directory
+      ansible.builtin.file:
+        path: /opt/vscode
+        state: directory
+        mode: "0755"
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - not vscode_binary.stat.exists
+
+    - name: Extract VS Code archive
+      ansible.builtin.unarchive:
+        src: "{{ vscode_download.dest }}"
+        dest: /opt/vscode
+        remote_src: true
+        creates: /opt/vscode/VSCode-linux-x64/bin/code
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - not vscode_binary.stat.exists
+        - not ansible_check_mode
+
+    - name: Link VS Code executable into PATH
+      ansible.builtin.file:
+        src: /opt/vscode/VSCode-linux-x64/bin/code
+        dest: /usr/bin/code
+        state: link
+        force: true
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - not vscode_binary.stat.exists
+        - not ansible_check_mode

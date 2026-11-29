@@ -1,0 +1,44 @@
+---
+
+- name: Add copr repos
+  hosts: localhost
+  become: true
+  vars_files:
+    - ../vault/secrets.yml
+  tasks:
+    - name: Install COPR prerequisites
+      ansible.builtin.dnf:
+        name:
+          - dnf-plugins-core
+          - python3-dnf
+        state: present
+
+    - name: Enable azandure/clipse copr repo
+      community.general.copr:
+        name: azandure/clipse
+        state: enabled
+
+    - name: Enable tofik/nwg-shell copr repo
+      community.general.copr:
+        name: tofik/nwg-shell
+        state: enabled
+
+    - name: Install clipse
+      ansible.builtin.dnf:
+        name: clipse
+        state: present
+
+    - name: Install nwg-shell
+      ansible.builtin.dnf:
+        name: nwg-look
+        state: present
+
+    - name: Enable dejan/lazygit copr repo
+      community.general.copr:
+        name: dejan/lazygit
+        state: enabled
+
+    - name: Install lazygit
+      ansible.builtin.dnf:
+        name: lazygit
+        state: present

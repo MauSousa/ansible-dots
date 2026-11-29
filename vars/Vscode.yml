@@ -1,0 +1,4 @@
+---
+# Download page: https://code.visualstudio.com/thank-you?dv=linux64&build=stable
+# That page JS-redirects to the direct stable linux64 tarball below.
+vscode_url: https://code.visualstudio.com/sha/download?build=stable&os=linux-x64

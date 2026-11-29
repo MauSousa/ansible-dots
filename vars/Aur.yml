@@ -1,0 +1,13 @@
+packages:
+  - appimagelauncher
+  - avizo
+  - brave-bin
+  - clipse-wayland-bin
+  - helium-browser-bin
+  - keypunch-git
+  - localsend-bin
+  - novnc
+  - ttf-font-awesome-5
+  - visual-studio-code-bin
+  - vscode-langservers-extracted
+  - wps-office

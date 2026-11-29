@@ -1,0 +1,23 @@
+---
+
+- name: Flatpaks Installation
+  hosts: localhost
+  become: true
+  vars_files:
+    - ../vault/secrets.yml
+  tasks:
+    - name: Loads flatpaks list
+      ansible.builtin.include_vars: ../vars/Flatpak.yml
+
+    - name: Add flathub remote system-wide
+      community.general.flatpak_remote:
+        name: flathub
+        state: present
+        flatpakrepo_url: https://dl.flathub.org/repo/flathub.flatpakrepo
+        method: system
+
+    - name: Install flatpaks system-wide
+      community.general.flatpak:
+        name: "{{ flatpaks }}"
+        state: present
+        method: system

@@ -1,0 +1,50 @@
+---
+
+- name: Bash aliases
+  hosts: localhost
+  tasks:
+    - name: Check bash_aliases exist
+      ansible.builtin.stat:
+        path: "{{ ansible_facts['env']['HOME'] }}/.bash_aliases"
+      register: file_status
+
+    - name: Create bash_aliases if it does not exist
+      ansible.builtin.file:
+        path: "{{ ansible_facts['env']['HOME'] }}/.bash_aliases"
+        state: touch
+        mode: "0644"
+      when: not file_status.stat.exists
+
+    - name: Write aliases to ~/.bash_aliases
+      ansible.builtin.blockinfile:
+        path: "{{ ansible_facts['env']['HOME'] }}/.bash_aliases"
+        block: |
+          alias clare="clear"
+          alias clear="clear"
+          alias claer="clear"
+          alias clera="clear"
+          alias lg="lazygit"
+          alias ls="eza --icons -lAh --group-directories-first"
+          alias rm="rm -vi"
+          alias tlar="tmux a -t Laravel || tmux new-session -A -s Laravel"
+          alias tcode="tmux a -t Code || tmux new-session -A -s Code"
+          alias save="tmux-session save"
+          alias restore="tmux-session restore"
+          alias bashrc="source ~/.bashrc"
+        state: present
+        create: true
+        mode: "0644"
+        marker: "# {mark} ANSIBLE MANAGED BLOCK: aliases"
+
+    - name: Add bash_aliases to ~/.bashrc
+      ansible.builtin.blockinfile:
+        path: "{{ ansible_facts['env']['HOME'] }}/.bashrc"
+        block: |
+          # Source personal bash aliases
+          if [ -f "$HOME/.bash_aliases" ]; then
+              . "$HOME/.bash_aliases"
+          fi
+        state: present
+        create: true
+        mode: "0644"
+        marker: "# {mark} ANSIBLE MANAGED BLOCK: bash aliases"

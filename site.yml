@@ -1,0 +1,53 @@
+---
+
+- name: Packages installation
+  ansible.builtin.import_playbook: playbooks/packages.yml
+
+- name: Git configuration
+  ansible.builtin.import_playbook: playbooks/git.yml
+
+- name: SSH key generation
+  ansible.builtin.import_playbook: playbooks/ssh_key.yml
+
+- name: GPG signing key generation
+  ansible.builtin.import_playbook: playbooks/gpg_key.yml
+
+- name: Flatpaks installation
+  ansible.builtin.import_playbook: playbooks/flatpak.yml
+
+- name: Copr repos
+  when: ansible_facts['os_family'] == 'RedHat'
+  ansible.builtin.import_playbook: playbooks/copr.yml
+
+- name: Neovim installation
+  ansible.builtin.import_playbook: playbooks/neovim.yml
+
+- name: Yerd installation
+  ansible.builtin.import_playbook: playbooks/yerd.yml
+
+- name: OpenCode installation
+  ansible.builtin.import_playbook: playbooks/opencode.yml
+
+- name: VS Code installation
+  ansible.builtin.import_playbook: playbooks/vscode.yml
+
+- name: Podman installation
+  ansible.builtin.import_playbook: playbooks/podman.yml
+
+- name: Starship installation
+  ansible.builtin.import_playbook: playbooks/starship.yml
+
+- name: Bash aliases
+  ansible.builtin.import_playbook: playbooks/aliases.yml
+
+- name: Fzf configuration
+  ansible.builtin.import_playbook: playbooks/fzf.yml
+
+- name: Magnetic GTK theme installation
+  ansible.builtin.import_playbook: playbooks/magnetic-gtk-theme.yml
+
+- name: Zoxide configuration
+  ansible.builtin.import_playbook: playbooks/zoxide.yml
+
+# - name: Flock PHP repository
+  # ansible.builtin.import_playbook: playbooks/flockphp.yml

@@ -1,0 +1,52 @@
+---
+
+- name: Podman installation
+  hosts: localhost
+  become: true
+  vars_files:
+    - ../vault/secrets.yml
+    - ../vars/Podman.yml
+  tasks:
+    - name: Install Podman
+      ansible.builtin.package:
+        name: podman
+        state: present
+
+    - name: Add flathub remote system-wide
+      community.general.flatpak_remote:
+        name: flathub
+        state: present
+        flatpakrepo_url: https://dl.flathub.org/repo/flathub.flatpakrepo
+        method: system
+
+    - name: Install Podman Desktop system-wide
+      community.general.flatpak:
+        name: "{{ podman_desktop_flatpak }}"
+        state: present
+        method: system
+
+- name: Podman Docker compatibility
+  hosts: localhost
+  vars_files:
+    - ../vars/Podman.yml
+  tasks:
+    - name: Enable and start the Podman API socket
+      ansible.builtin.systemd_service:
+        name: "{{ podman_api_socket }}"
+        state: started
+        enabled: true
+        scope: user
+        daemon_reload: true
+      when: not ansible_check_mode
+
+    - name: Configure Docker compatibility in ~/.bashrc
+      ansible.builtin.blockinfile:
+        path: "{{ ansible_facts['env']['HOME'] }}/.bashrc"
+        block: |
+          alias docker=podman
+          export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
+        state: present
+        create: true
+        mode: "0644"
+        marker: "# {mark} ANSIBLE MANAGED BLOCK: podman docker compatibility"
+        insertafter: EOF

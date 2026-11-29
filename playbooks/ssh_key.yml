@@ -1,0 +1,128 @@
+---
+
+- name: SSH key generation
+  hosts: localhost
+  vars:
+    ssh_key_path: "{{ ansible_facts['env']['HOME'] }}/.ssh/id_ed25519"
+    ssh_key_comment: "git key"
+    secrets_dir: "{{ playbook_dir }}/../secrets"
+    vault_password_file: "{{ playbook_dir }}/../vault/.vault-password"
+    ssh_key_repo_private: "{{ secrets_dir }}/id_ed25519"
+    ssh_key_repo_public: "{{ secrets_dir }}/id_ed25519.pub"
+    ssh_key_legacy_private: "{{ playbook_dir }}/../id_ed25519"
+    ssh_key_legacy_public: "{{ playbook_dir }}/../id_ed25519.pub"
+  tasks:
+    - name: Ensure SSH directory exists
+      ansible.builtin.file:
+        path: "{{ ansible_facts['env']['HOME'] }}/.ssh"
+        state: directory
+        mode: "0700"
+
+    - name: Ensure secrets directory exists
+      ansible.builtin.file:
+        path: "{{ secrets_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Check for legacy SSH key copies in the site.yml directory
+      ansible.builtin.stat:
+        path: "{{ ssh_key_legacy_private }}"
+      register: ssh_legacy_key
+
+    - name: Check for SSH key copies in the secrets directory
+      ansible.builtin.stat:
+        path: "{{ ssh_key_repo_private }}"
+      register: ssh_repo_key
+
+    - name: Move legacy SSH key copies into the secrets directory
+      ansible.builtin.command:
+        cmd: mv "{{ item.src }}" "{{ item.dest }}"
+        creates: "{{ item.dest }}"
+      loop:
+        - src: "{{ ssh_key_legacy_private }}"
+          dest: "{{ ssh_key_repo_private }}"
+        - src: "{{ ssh_key_legacy_public }}"
+          dest: "{{ ssh_key_repo_public }}"
+      when: ssh_legacy_key.stat.exists and not ssh_repo_key.stat.exists
+
+    - name: Re-check SSH key copies in the secrets directory
+      ansible.builtin.stat:
+        path: "{{ ssh_key_repo_private }}"
+      register: ssh_secrets_key
+
+    - name: Read the SSH key copy in the secrets directory
+      ansible.builtin.slurp:
+        src: "{{ ssh_key_repo_private }}"
+      register: ssh_repo_content
+      when: ssh_secrets_key.stat.exists
+
+    - name: Encrypt any plaintext SSH key copies
+      ansible.builtin.command:
+        cmd: ansible-vault encrypt --vault-password-file "{{ vault_password_file }}" --encrypt-vault-id default "{{ item }}"
+      loop:
+        - "{{ ssh_key_repo_private }}"
+        - "{{ ssh_key_repo_public }}"
+      when:
+        - ssh_secrets_key.stat.exists
+        - not (ssh_repo_content.content | default('') | b64decode).startswith('$ANSIBLE_VAULT')
+      changed_when: true
+
+    - name: Restore SSH key from its encrypted copy
+      when:
+        - ssh_secrets_key.stat.exists
+        - (ssh_repo_content.content | default('') | b64decode).startswith('$ANSIBLE_VAULT')
+      block:
+        - name: Restore SSH private key
+          ansible.builtin.command:
+            cmd: ansible-vault decrypt --vault-password-file "{{ vault_password_file }}" --output "{{ ssh_key_path }}" "{{ ssh_key_repo_private }}"
+            creates: "{{ ssh_key_path }}"
+
+        - name: Restore SSH public key
+          ansible.builtin.command:
+            cmd: ansible-vault decrypt --vault-password-file "{{ vault_password_file }}" --output "{{ ssh_key_path }}.pub" "{{ ssh_key_repo_public }}"
+            creates: "{{ ssh_key_path }}.pub"
+
+        - name: Set permissions on restored SSH keys
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            mode: "{{ item.mode }}"
+          loop:
+            - path: "{{ ssh_key_path }}"
+              mode: "0600"
+            - path: "{{ ssh_key_path }}.pub"
+              mode: "0644"
+          when: not ansible_check_mode
+
+    - name: Generate and back up a new SSH key
+      when: not ssh_secrets_key.stat.exists
+      block:
+        - name: Generate ed25519 SSH key with git comment
+          ansible.builtin.command:
+            cmd: ssh-keygen -t ed25519 -C "{{ ssh_key_comment }}" -N "" -f "{{ ssh_key_path }}"
+            creates: "{{ ssh_key_path }}"
+
+        - name: Encrypt SSH private key into the secrets directory
+          ansible.builtin.command:
+            cmd: >-
+              ansible-vault encrypt
+              --vault-password-file "{{ vault_password_file }}"
+              --encrypt-vault-id default
+              --output "{{ ssh_key_repo_private }}"
+              "{{ ssh_key_path }}"
+            creates: "{{ ssh_key_repo_private }}"
+
+        - name: Encrypt SSH public key into the secrets directory
+          ansible.builtin.command:
+            cmd: >-
+              ansible-vault encrypt
+              --vault-password-file "{{ vault_password_file }}"
+              --encrypt-vault-id default
+              --output "{{ ssh_key_repo_public }}"
+              "{{ ssh_key_path }}.pub"
+            creates: "{{ ssh_key_repo_public }}"
+
+    - name: Configure git to use the SSH key
+      community.general.git_config:
+        name: core.sshCommand
+        scope: global
+        value: "ssh -i {{ ssh_key_path }}"

@@ -1,0 +1,15 @@
+# Secrets — never commit
+/vault/.vault-password
+/vault/.pass
+
+# IDE
+/.idea/
+
+# Ansible
+*.retry
+/.ansible/
+
+# Python / OS
+__pycache__/
+*.py[cod]
+.DS_Store

@@ -1,0 +1,196 @@
+---
+
+- name: GPG signing key generation
+  hosts: localhost
+  vars_files:
+    - ../vars/Git.yml
+  vars:
+    gpg_home: "{{ ansible_facts['env']['HOME'] }}/.gnupg"
+    gpg_uid: "{{ information.name }} <{{ information.email }}>"
+    secrets_dir: "{{ playbook_dir }}/../secrets"
+    vault_password_file: "{{ playbook_dir }}/../vault/.vault-password"
+    gpg_repo_secret: "{{ secrets_dir }}/gpg-secret-key.asc"
+    gpg_repo_public: "{{ secrets_dir }}/gpg-public-key.asc"
+    gpg_legacy_secret: "{{ playbook_dir }}/../gpg-secret-key.asc"
+    gpg_legacy_public: "{{ playbook_dir }}/../gpg-public-key.asc"
+    gpg_tmp_secret: "{{ gpg_home }}/gpg-secret-key.asc"
+    gpg_tmp_public: "{{ gpg_home }}/gpg-public-key.asc"
+  tasks:
+    - name: Ensure GPG directory exists
+      ansible.builtin.file:
+        path: "{{ gpg_home }}"
+        state: directory
+        mode: "0700"
+
+    - name: Ensure secrets directory exists
+      ansible.builtin.file:
+        path: "{{ secrets_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Remove stale temporary GPG key files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ gpg_tmp_secret }}"
+        - "{{ gpg_tmp_public }}"
+
+    - name: Check for an existing GPG secret key
+      ansible.builtin.command:
+        cmd: gpg --batch --list-secret-keys --keyid-format=long --with-colons "{{ information.email }}"
+      register: gpg_secret_keys
+      changed_when: false
+      failed_when: false
+
+    - name: Check for legacy GPG key copies in the site.yml directory
+      ansible.builtin.stat:
+        path: "{{ gpg_legacy_secret }}"
+      register: gpg_legacy_key
+
+    - name: Check for GPG key copies in the secrets directory
+      ansible.builtin.stat:
+        path: "{{ gpg_repo_secret }}"
+      register: gpg_repo_key
+
+    - name: Move legacy GPG key copies into the secrets directory
+      ansible.builtin.command:
+        cmd: mv "{{ item.src }}" "{{ item.dest }}"
+        creates: "{{ item.dest }}"
+      loop:
+        - src: "{{ gpg_legacy_secret }}"
+          dest: "{{ gpg_repo_secret }}"
+        - src: "{{ gpg_legacy_public }}"
+          dest: "{{ gpg_repo_public }}"
+      when: gpg_legacy_key.stat.exists and not gpg_repo_key.stat.exists
+
+    - name: Re-check GPG key copies in the secrets directory
+      ansible.builtin.stat:
+        path: "{{ gpg_repo_secret }}"
+      register: gpg_secrets_key
+
+    - name: Read the GPG key copy in the secrets directory
+      ansible.builtin.slurp:
+        src: "{{ gpg_repo_secret }}"
+      register: gpg_repo_content
+      when: gpg_secrets_key.stat.exists
+
+    - name: Encrypt any plaintext GPG key copies
+      ansible.builtin.command:
+        cmd: ansible-vault encrypt --vault-password-file "{{ vault_password_file }}" --encrypt-vault-id default "{{ item }}"
+      loop:
+        - "{{ gpg_repo_secret }}"
+        - "{{ gpg_repo_public }}"
+      when:
+        - gpg_secrets_key.stat.exists
+        - not (gpg_repo_content.content | default('') | b64decode).startswith('$ANSIBLE_VAULT')
+      changed_when: true
+
+    - name: Restore GPG key from its encrypted copy
+      when:
+        - gpg_secrets_key.stat.exists
+        - (gpg_repo_content.content | default('') | b64decode).startswith('$ANSIBLE_VAULT')
+        - (gpg_secret_keys.stdout | default('')) | length == 0
+      block:
+        - name: Decrypt GPG secret key copy
+          ansible.builtin.command:
+            cmd: ansible-vault decrypt --vault-password-file "{{ vault_password_file }}" --output "{{ gpg_tmp_secret }}" "{{ gpg_repo_secret }}"
+            creates: "{{ gpg_tmp_secret }}"
+
+        - name: Decrypt GPG public key copy
+          ansible.builtin.command:
+            cmd: ansible-vault decrypt --vault-password-file "{{ vault_password_file }}" --output "{{ gpg_tmp_public }}" "{{ gpg_repo_public }}"
+            creates: "{{ gpg_tmp_public }}"
+
+        - name: Import GPG keys into the keyring
+          ansible.builtin.command:
+            cmd: gpg --batch --pinentry-mode loopback --passphrase "" --import "{{ item }}"
+          loop:
+            - "{{ gpg_tmp_secret }}"
+            - "{{ gpg_tmp_public }}"
+          when: not ansible_check_mode
+          changed_when: true
+
+    - name: Generate and back up a new GPG key
+      when: not gpg_secrets_key.stat.exists
+      block:
+        - name: Generate ed25519 GPG key for signing commits
+          ansible.builtin.command:
+            cmd: gpg --batch --pinentry-mode loopback --passphrase "" --quick-generate-key "{{ gpg_uid }}" ed25519 sign never
+          when: (gpg_secret_keys.stdout | default('')) | length == 0
+          changed_when: true
+
+        - name: Export GPG secret key to a temporary file
+          ansible.builtin.command:
+            cmd: gpg --batch --pinentry-mode loopback --passphrase "" --armor --output "{{ gpg_tmp_secret }}" --export-secret-keys "{{ information.email }}"
+            creates: "{{ gpg_tmp_secret }}"
+
+        - name: Export GPG public key to a temporary file
+          ansible.builtin.command:
+            cmd: gpg --batch --armor --output "{{ gpg_tmp_public }}" --export "{{ information.email }}"
+            creates: "{{ gpg_tmp_public }}"
+
+        - name: Encrypt GPG secret key into the secrets directory
+          ansible.builtin.command:
+            cmd: >-
+              ansible-vault encrypt
+              --vault-password-file "{{ vault_password_file }}"
+              --encrypt-vault-id default
+              --output "{{ gpg_repo_secret }}"
+              "{{ gpg_tmp_secret }}"
+            creates: "{{ gpg_repo_secret }}"
+
+        - name: Encrypt GPG public key into the secrets directory
+          ansible.builtin.command:
+            cmd: >-
+              ansible-vault encrypt
+              --vault-password-file "{{ vault_password_file }}"
+              --encrypt-vault-id default
+              --output "{{ gpg_repo_public }}"
+              "{{ gpg_tmp_public }}"
+            creates: "{{ gpg_repo_public }}"
+
+    - name: Remove temporary GPG key files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ gpg_tmp_secret }}"
+        - "{{ gpg_tmp_public }}"
+
+    - name: List GPG keys available for git signing
+      ansible.builtin.command:
+        cmd: gpg --batch --list-secret-keys --keyid-format=long --with-colons "{{ information.email }}"
+      register: gpg_signing_keys
+      changed_when: false
+
+    - name: Determine the long form GPG key ID
+      ansible.builtin.set_fact:
+        gpg_key_listing: "{{ gpg_signing_keys.stdout | default(gpg_secret_keys.stdout | default('')) }}"
+        gpg_signing_key: >-
+          {{ (gpg_key_listing | regex_search('^sec:.*?:([0-9A-F]{16}):', '\\1', multiline=True)
+              | default([information.email], true)) | first }}
+
+    - name: Use the default OpenPGP format for git signatures
+      community.general.git_config:
+        name: gpg.format
+        scope: global
+        state: absent
+
+    - name: Configure git to sign commits with the GPG key
+      community.general.git_config:
+        name: user.signingkey
+        scope: global
+        value: "{{ gpg_signing_key }}"
+
+    - name: Enable git commit signing
+      community.general.git_config:
+        name: commit.gpgsign
+        scope: global
+        value: "true"
+
+    - name: Enable git tag signing
+      community.general.git_config:
+        name: tag.gpgSign
+        scope: global
+        value: "true"

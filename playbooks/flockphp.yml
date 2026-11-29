@@ -1,0 +1,30 @@
+---
+
+- name: Flock PHP repository
+  hosts: localhost
+  become: true
+  vars_files:
+    - ../vault/secrets.yml
+  tasks:
+    - name: Import Flock PHP GPG key
+      when: ansible_facts['os_family'] == 'RedHat'
+      ansible.builtin.rpm_key:
+        key: https://packages.flockphp.com/flockphp.asc
+        state: present
+
+    - name: Add Flock PHP repository
+      when: ansible_facts['os_family'] == 'RedHat'
+      ansible.builtin.yum_repository:
+        name: flockphp
+        description: Flock
+        baseurl: https://packages.flockphp.com/rpm/stable
+        gpgcheck: true
+        repo_gpgcheck: true
+        gpgkey: https://packages.flockphp.com/flockphp.asc
+        state: present
+
+    - name: Install flockphp
+      when: ansible_facts['os_family'] == 'RedHat'
+      ansible.builtin.dnf:
+        name: flockphp
+        state: present

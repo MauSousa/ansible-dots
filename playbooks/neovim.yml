@@ -1,0 +1,58 @@
+---
+
+- name: Install Neovim from master system-wide
+  hosts: localhost
+  become: true
+  vars_files:
+    - ../vault/secrets.yml
+    - ../vars/Neovim.yml
+  tasks:
+    - name: Install Neovim build dependencies on Archlinux
+      ansible.builtin.package:
+        name:
+          - base-devel
+          - cmake
+          - ninja
+          - curl
+          - git
+        state: present
+      when: ansible_facts['os_family'] == 'Archlinux'
+
+    - name: Install Neovim build dependencies on Fedora
+      ansible.builtin.dnf:
+        name:
+          - ninja-build
+          - cmake
+          - gcc
+          - make
+          - gettext
+          - curl
+          - glibc-gconv-extra
+          - git
+        state: present
+      when: ansible_facts['os_family'] == 'RedHat'
+
+    - name: Clone or update the Neovim master branch
+      ansible.builtin.git:
+        repo: "{{ neovim_repo }}"
+        dest: "{{ neovim_src_dir }}"
+        version: "{{ neovim_branch }}"
+        update: true
+      register: neovim_checkout
+      when: ansible_facts['os_family'] in neovim_supported_families
+
+    - name: Check whether Neovim is installed
+      ansible.builtin.stat:
+        path: "{{ neovim_install_prefix }}/bin/nvim"
+      register: neovim_binary
+      when: ansible_facts['os_family'] in neovim_supported_families
+
+    - name: Build and install Neovim to {{ neovim_install_prefix }}
+      ansible.builtin.shell:
+        cmd: "rm -rf build && make CMAKE_BUILD_TYPE=Release CMAKE_INSTALL_PREFIX={{ neovim_install_prefix }} install"
+        chdir: "{{ neovim_src_dir }}"
+      when:
+        - ansible_facts['os_family'] in neovim_supported_families
+        - not ansible_check_mode
+        - neovim_checkout is changed or not neovim_binary.stat.exists
+      changed_when: true

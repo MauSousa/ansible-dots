@@ -1,0 +1,16 @@
+---
+
+- name: Fzf configuration
+  hosts: localhost
+  tasks:
+    - name: Add fzf initialization to ~/.bashrc
+      ansible.builtin.blockinfile:
+        path: "{{ ansible_facts['env']['HOME'] }}/.bashrc"
+        block: |
+          # fzf
+          eval "$(fzf --bash)"
+        state: present
+        create: true
+        mode: "0644"
+        marker: "# {mark} ANSIBLE MANAGED BLOCK: fzf"
+        insertafter: EOF

@@ -1,0 +1,3 @@
+---
+podman_desktop_flatpak: io.podman_desktop.PodmanDesktop
+podman_api_socket: podman.socket
