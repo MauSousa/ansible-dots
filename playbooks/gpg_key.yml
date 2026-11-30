@@ -42,6 +42,7 @@
       register: gpg_secret_keys
       changed_when: false
       failed_when: false
+      check_mode: false
 
     - name: Check for legacy GPG key copies in the site.yml directory
       ansible.builtin.stat:
@@ -163,12 +164,13 @@
         cmd: gpg --batch --list-secret-keys --keyid-format=long --with-colons "{{ information.email }}"
       register: gpg_signing_keys
       changed_when: false
+      check_mode: false
 
     - name: Determine the long form GPG key ID
       ansible.builtin.set_fact:
-        gpg_key_listing: "{{ gpg_signing_keys.stdout | default(gpg_secret_keys.stdout | default('')) }}"
         gpg_signing_key: >-
-          {{ (gpg_key_listing | regex_search('^sec:.*?:([0-9A-F]{16}):', '\\1', multiline=True)
+          {{ (gpg_signing_keys.stdout | default(gpg_secret_keys.stdout | default(''))
+              | regex_search('^sec:.*?:([0-9A-F]{16}):', '\1', multiline=True)
               | default([information.email], true)) | first }}
 
     - name: Use the default OpenPGP format for git signatures
