@@ -1,5 +1,4 @@
 ---
 magnetic_gtk_theme_repo: "https://github.com/vinceliuice/Magnetic-gtk-theme.git"
-magnetic_gtk_theme_version: master
-magnetic_gtk_theme_src_dir: /usr/local/src/Magnetic-gtk-theme
-magnetic_gtk_theme_install_dir: /usr/share/themes
+magnetic_gtk_theme_version: main
+magnetic_gtk_theme_src_dir: "{{ ansible_facts['env']['HOME'] }}"
