@@ -311,3 +311,4 @@ packages:
   - ansible-lint
   - fzf
   - gtk-murrine-engine
+  - alacritty
