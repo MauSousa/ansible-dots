@@ -1,0 +1,20 @@
+{
+  "lockfileVersion": 1,
+  "plugins": {
+    "dankDesktopWeather": {
+      "repo": "https://github.com/duxlabs-dev/dux-plugins",
+      "path": "DankDesktopWeather",
+      "commit": "f1a7714d97cca1da09d08ab488499a8d8a23794c"
+    },
+    "dankPomodoroTimer": {
+      "repo": "https://github.com/duxlabs-dev/dux-plugins",
+      "path": "DankPomodoroTimer",
+      "commit": "f1a7714d97cca1da09d08ab488499a8d8a23794c"
+    },
+    "timer": {
+      "repo": "https://github.com/hthienloc/dms-plugins",
+      "path": "timer",
+      "commit": "3575e11e9ba494548b901c11b999a1f3f5718996"
+    }
+  }
+}
