@@ -42,3 +42,18 @@
       ansible.builtin.dnf:
         name: lazygit
         state: present
+
+    - name: Enable duxlabs/dms
+      community.general.copr:
+        name: duxlabs/dms
+        state: enabled
+
+    - name: Install niri
+      ansible.builtin.dnf:
+        name: niri
+        state: present
+
+    - name: Install dms
+      ansible.builtin.dnf:
+        name: dms
+        state: present
