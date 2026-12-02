@@ -1,6 +1,6 @@
 ---
 
-- name: Install Neovim from master system-wide
+- name: Install Neovim system-wide from tag {{ neovim_version }}
   hosts: localhost
   become: true
   vars_files:
@@ -32,12 +32,13 @@
         state: present
       when: ansible_facts['os_family'] == 'RedHat'
 
-    - name: Clone or update the Neovim master branch
+    - name: Clone or update the Neovim tag {{ neovim_version }}
       ansible.builtin.git:
         repo: "{{ neovim_repo }}"
         dest: "{{ neovim_src_dir }}"
-        version: "{{ neovim_branch }}"
+        version: "{{ neovim_version }}"
         update: true
+        force: true
       register: neovim_checkout
       when: ansible_facts['os_family'] in neovim_supported_families
 
