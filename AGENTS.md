@@ -98,6 +98,12 @@ and the OS_FAMILY_MAP reference
   `../vars/`, `../vault/secrets.yml`, `../vault/.vault-password`, and `../secrets/`.
 - When creating a new playbook, put it in `playbooks/` and add its
   `playbooks/<name>.yml` import to `site.yml`.
+- The first playbooks to run are the system packages and the Flatpak
+  packages: keep the `- name: Packages installation` / `playbooks/packages.yml`
+  import as the first active import in `site.yml`, followed immediately by
+  the `- name: Flatpaks installation` / `playbooks/flatpak.yml` import. Do not
+  add any new import before them (packages.yml must install the `flatpak`
+  package before flatpak.yml uses it).
 - The Zoxide configuration import in `site.yml` must be the last play to
   execute: keep the `- name: Zoxide configuration` / `playbooks/zoxide.yml`
   `import_playbook` entry as the final active import in `site.yml`. Do not add
