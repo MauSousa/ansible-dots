@@ -1,16 +1,37 @@
 ---
-
 - name: Magnetic GTK theme installation
   hosts: localhost
   vars_files:
     - ../vault/secrets.yml
     - ../vars/Magnetic-gtk-theme.yml
   tasks:
+    - name: Get the remote head of the Magnetic GTK theme repository
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        cmd: git ls-remote "{{ magnetic_gtk_theme_repo }}" "refs/heads/{{ magnetic_gtk_theme_version }}"
+      register: magnetic_gtk_theme_remote
+      changed_when: false
+      check_mode: false
+
+    - name: Get the local Magnetic GTK theme checkout commit
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        cmd: git -C "{{ magnetic_gtk_theme_src_dir }}/Downloads/Magnetic-gtk-theme" rev-parse HEAD
+      register: magnetic_gtk_theme_local
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Set the Magnetic GTK theme update flag
+      ansible.builtin.set_fact:
+        magnetic_gtk_theme_update: "{{ (magnetic_gtk_theme_remote.stdout | trim) != (magnetic_gtk_theme_local.stdout | default('') | trim) }}"
+
     - name: Install sassc
       ansible.builtin.package:
         name: sassc
         state: present
       become: true
+      when:
+        - magnetic_gtk_theme_update
+        - not ansible_check_mode
 
     - name: Clone or update the Magnetic GTK theme repository
       ansible.builtin.git:
@@ -20,6 +41,9 @@
         update: true
       become: false
       register: magnetic_gtk_theme_checkout
+      when:
+        - magnetic_gtk_theme_update
+        - not ansible_check_mode
 
     - name: Run the Magnetic GTK theme installer
       ansible.builtin.command:

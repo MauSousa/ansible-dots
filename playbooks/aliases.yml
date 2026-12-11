@@ -3,18 +3,6 @@
 - name: Bash aliases
   hosts: localhost
   tasks:
-    - name: Check bash_aliases exist
-      ansible.builtin.stat:
-        path: "{{ ansible_facts['env']['HOME'] }}/.bash_aliases"
-      register: file_status
-
-    - name: Create bash_aliases if it does not exist
-      ansible.builtin.file:
-        path: "{{ ansible_facts['env']['HOME'] }}/.bash_aliases"
-        state: touch
-        mode: "0644"
-      when: not file_status.stat.exists
-
     - name: Write aliases to ~/.bash_aliases
       ansible.builtin.blockinfile:
         path: "{{ ansible_facts['env']['HOME'] }}/.bash_aliases"

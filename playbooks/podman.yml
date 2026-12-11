@@ -12,13 +12,6 @@
         name: podman
         state: present
 
-    - name: Add flathub remote system-wide
-      community.general.flatpak_remote:
-        name: flathub
-        state: present
-        flatpakrepo_url: https://dl.flathub.org/repo/flathub.flatpakrepo
-        method: system
-
     - name: Install Podman Desktop system-wide
       community.general.flatpak:
         name: "{{ podman_desktop_flatpak }}"

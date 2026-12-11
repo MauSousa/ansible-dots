@@ -11,8 +11,6 @@
     vault_password_file: "{{ playbook_dir }}/../vault/.vault-password"
     gpg_repo_secret: "{{ secrets_dir }}/gpg-secret-key.asc"
     gpg_repo_public: "{{ secrets_dir }}/gpg-public-key.asc"
-    gpg_legacy_secret: "{{ playbook_dir }}/../gpg-secret-key.asc"
-    gpg_legacy_public: "{{ playbook_dir }}/../gpg-public-key.asc"
     gpg_tmp_secret: "{{ gpg_home }}/gpg-secret-key.asc"
     gpg_tmp_public: "{{ gpg_home }}/gpg-public-key.asc"
   tasks:
@@ -44,53 +42,14 @@
       failed_when: false
       check_mode: false
 
-    - name: Check for legacy GPG key copies in the site.yml directory
-      ansible.builtin.stat:
-        path: "{{ gpg_legacy_secret }}"
-      register: gpg_legacy_key
-
-    - name: Check for GPG key copies in the secrets directory
+    - name: Check for a GPG key copy in the secrets directory
       ansible.builtin.stat:
         path: "{{ gpg_repo_secret }}"
       register: gpg_repo_key
 
-    - name: Move legacy GPG key copies into the secrets directory
-      ansible.builtin.command:
-        cmd: mv "{{ item.src }}" "{{ item.dest }}"
-        creates: "{{ item.dest }}"
-      loop:
-        - src: "{{ gpg_legacy_secret }}"
-          dest: "{{ gpg_repo_secret }}"
-        - src: "{{ gpg_legacy_public }}"
-          dest: "{{ gpg_repo_public }}"
-      when: gpg_legacy_key.stat.exists and not gpg_repo_key.stat.exists
-
-    - name: Re-check GPG key copies in the secrets directory
-      ansible.builtin.stat:
-        path: "{{ gpg_repo_secret }}"
-      register: gpg_secrets_key
-
-    - name: Read the GPG key copy in the secrets directory
-      ansible.builtin.slurp:
-        src: "{{ gpg_repo_secret }}"
-      register: gpg_repo_content
-      when: gpg_secrets_key.stat.exists
-
-    - name: Encrypt any plaintext GPG key copies
-      ansible.builtin.command:
-        cmd: ansible-vault encrypt --vault-password-file "{{ vault_password_file }}" --encrypt-vault-id default "{{ item }}"
-      loop:
-        - "{{ gpg_repo_secret }}"
-        - "{{ gpg_repo_public }}"
-      when:
-        - gpg_secrets_key.stat.exists
-        - not (gpg_repo_content.content | default('') | b64decode).startswith('$ANSIBLE_VAULT')
-      changed_when: true
-
     - name: Restore GPG key from its encrypted copy
       when:
-        - gpg_secrets_key.stat.exists
-        - (gpg_repo_content.content | default('') | b64decode).startswith('$ANSIBLE_VAULT')
+        - gpg_repo_key.stat.exists
         - (gpg_secret_keys.stdout | default('')) | length == 0
       block:
         - name: Decrypt GPG secret key copy
@@ -113,7 +72,7 @@
           changed_when: true
 
     - name: Generate and back up a new GPG key
-      when: not gpg_secrets_key.stat.exists
+      when: not gpg_repo_key.stat.exists
       block:
         - name: Generate ed25519 GPG key for signing commits
           ansible.builtin.command:
