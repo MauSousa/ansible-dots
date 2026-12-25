@@ -2,49 +2,34 @@
 
 - name: OpenCode installation
   hosts: localhost
-  become: true
   vars_files:
-    - ../vault/secrets.yml
     - ../vars/Opencode.yml
   tasks:
-    - name: Gather installed packages
-      ansible.builtin.package_facts:
-        manager: auto
-      when: ansible_facts['os_family'] == 'RedHat'
+    - name: Check the installed OpenCode version
+      ansible.builtin.command:
+        cmd: "{{ opencode_binary }} --version"
+      register: opencode_installed
+      changed_when: false
+      failed_when: false
+      check_mode: false
 
-    - name: Get latest OpenCode version
+    - name: Get the latest OpenCode version
       ansible.builtin.uri:
-        url: "{{ opencode_rpm_url }}"
-        method: HEAD
-        follow_redirects: none
-        status_code: 302
+        url: "{{ opencode_latest_url }}"
+        return_content: true
       register: opencode_latest
       changed_when: false
       check_mode: false
-      when: ansible_facts['os_family'] == 'RedHat'
 
-    - name: Set OpenCode versions
+    - name: Set the OpenCode versions
       ansible.builtin.set_fact:
-        opencode_installed_version: "{{ ansible_facts['packages'].get('opencode', [{}])[0].get('version', '') }}"
-        opencode_latest_version: "{{ (opencode_latest.location | urlsplit('path')).split('/')[-2] }}"
-      when: ansible_facts['os_family'] == 'RedHat'
+        opencode_installed_version: "{{ (opencode_installed.stdout | default('') | trim).split(' ') | last | regex_replace('^v', '') }}"
+        opencode_latest_version: "{{ (opencode_latest.content | from_json).version }}"
 
-    - name: Download OpenCode RPM
-      ansible.builtin.get_url:
-        url: "{{ opencode_rpm_url }}"
-        dest: "/tmp/{{ opencode_rpm_url | urlsplit('path') | basename }}"
-        mode: "0644"
-      register: opencode_download
+    - name: Install OpenCode in the user directory
+      ansible.builtin.shell:  # noqa: command-instead-of-shell
+        cmd: "{{ opencode_install_command }}"
       when:
-        - ansible_facts['os_family'] == 'RedHat'
-        - opencode_installed_version != opencode_latest_version
-
-    - name: Install OpenCode from RPM
-      ansible.builtin.dnf:
-        name: "{{ opencode_download.dest }}"
-        state: present
-        disable_gpg_check: true
-      when:
-        - ansible_facts['os_family'] == 'RedHat'
         - opencode_installed_version != opencode_latest_version
         - not ansible_check_mode
+      changed_when: true

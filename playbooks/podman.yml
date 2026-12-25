@@ -34,7 +34,7 @@
 
     - name: Configure Docker compatibility in ~/.bashrc
       ansible.builtin.blockinfile:
-        path: "{{ ansible_facts['env']['HOME'] }}/.bashrc"
+        path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.bashrc"
         block: |
           alias docker=podman
           export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock

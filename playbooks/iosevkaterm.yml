@@ -1,0 +1,30 @@
+---
+- name: IosevkaTerm Nerd Font installation
+  hosts: localhost
+  become: true
+  vars_files:
+    - ../vault/secrets.yml
+  tasks:
+    - name: Ensure font directory exists
+      ansible.builtin.file:
+        path: /usr/share/fonts/IosevkaTermNerdFont
+        state: directory
+        mode: "0755"
+
+    - name: Download IosevkaTerm Nerd Font release
+      ansible.builtin.get_url:
+        url: https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/IosevkaTerm.zip
+        dest: /tmp/IosevkaTerm.zip
+        mode: "0644"
+
+    - name: Extract fonts into /usr/share/fonts/IosevkaTermNerdFont
+      ansible.builtin.unarchive:
+        src: /tmp/IosevkaTerm.zip
+        dest: /usr/share/fonts/IosevkaTermNerdFont
+        remote_src: true
+      notify: Refresh font cache
+
+  handlers:
+    - name: Refresh font cache
+      ansible.builtin.command: fc-cache -f
+      changed_when: true

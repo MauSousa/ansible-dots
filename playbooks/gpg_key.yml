@@ -5,7 +5,7 @@
   vars_files:
     - ../vars/Git.yml
   vars:
-    gpg_home: "{{ ansible_facts['env']['HOME'] }}/.gnupg"
+    gpg_home: "{{ lookup('ansible.builtin.env', 'HOME') }}/.gnupg"
     gpg_uid: "{{ information.name }} <{{ information.email }}>"
     secrets_dir: "{{ playbook_dir }}/../secrets"
     vault_password_file: "{{ playbook_dir }}/../vault/.vault-password"
@@ -123,6 +123,7 @@
         cmd: gpg --batch --list-secret-keys --keyid-format=long --with-colons "{{ information.email }}"
       register: gpg_signing_keys
       changed_when: false
+      failed_when: false
       check_mode: false
 
     - name: Determine the long form GPG key ID

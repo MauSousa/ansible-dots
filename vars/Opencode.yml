@@ -1,2 +1,4 @@
 ---
-opencode_rpm_url: https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-x86_64.rpm
+opencode_latest_url: https://opencode.ai/update/api/latest/cli/npm
+opencode_install_command: "curl -fsSL https://opencode.ai/v2/install | bash"
+opencode_binary: "{{ lookup('ansible.builtin.env', 'HOME') }}/.opencode/bin/opencode"

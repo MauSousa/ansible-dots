@@ -5,7 +5,7 @@
   tasks:
     - name: Add fzf initialization to ~/.bashrc
       ansible.builtin.blockinfile:
-        path: "{{ ansible_facts['env']['HOME'] }}/.bashrc"
+        path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.bashrc"
         block: |
           # fzf
           eval "$(fzf --bash)"

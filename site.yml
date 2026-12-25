@@ -3,6 +3,9 @@
 - name: Packages installation
   ansible.builtin.import_playbook: playbooks/packages.yml
 
+- name: Flatpaks installation
+  ansible.builtin.import_playbook: playbooks/flatpak.yml
+
 - name: Git configuration
   ansible.builtin.import_playbook: playbooks/git.yml
 
@@ -12,9 +15,6 @@
 - name: GPG signing key generation
   ansible.builtin.import_playbook: playbooks/gpg_key.yml
 
-- name: Flatpaks installation
-  ansible.builtin.import_playbook: playbooks/flatpak.yml
-
 - name: Copr repos
   when: ansible_facts['os_family'] == 'RedHat'
   ansible.builtin.import_playbook: playbooks/copr.yml
@@ -22,8 +22,8 @@
 - name: Neovim installation
   ansible.builtin.import_playbook: playbooks/neovim.yml
 
-- name: Yerd installation
-  ansible.builtin.import_playbook: playbooks/yerd.yml
+# - name: Yerd installation
+  # ansible.builtin.import_playbook: playbooks/yerd.yml
 
 - name: OpenCode installation
   ansible.builtin.import_playbook: playbooks/opencode.yml
@@ -46,8 +46,11 @@
 - name: Magnetic GTK theme installation
   ansible.builtin.import_playbook: playbooks/magnetic-gtk-theme.yml
 
+- name: IosevkaTerm Nerd Font installation
+  ansible.builtin.import_playbook: playbooks/iosevkaterm.yml
+
+- name: Flock PHP repository
+  ansible.builtin.import_playbook: playbooks/flockphp.yml
+
 - name: Zoxide configuration
   ansible.builtin.import_playbook: playbooks/zoxide.yml
-
-# - name: Flock PHP repository
-  # ansible.builtin.import_playbook: playbooks/flockphp.yml

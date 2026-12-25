@@ -23,10 +23,10 @@
 
     - name: Add Starship initialization to ~/.bashrc
       ansible.builtin.blockinfile:
-        path: "{{ ansible_facts['env']['HOME'] }}/.bashrc"
+        path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.bashrc"
         block: |
-          export STARSHIP_CONFIG="{{ ansible_facts['env']['HOME'] }}/.config/starship/starship.toml"
-          export STARSHIP_CACHE="{{ ansible_facts['env']['HOME'] }}/.config/starship/cache"
+          export STARSHIP_CONFIG="{{ lookup('ansible.builtin.env', 'HOME') }}/.config/starship/starship.toml"
+          export STARSHIP_CACHE="{{ lookup('ansible.builtin.env', 'HOME') }}/.config/starship/cache"
           eval "$(starship init bash)"
         state: present
         create: true

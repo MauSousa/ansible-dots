@@ -79,12 +79,10 @@ and the OS_FAMILY_MAP reference
   `vars/Flatpak.yml` holds the `flatpaks` list of application IDs.
 - `playbooks/flatpak.yml` uses `community.general.flatpak_remote` to add the
   Flathub remote before `community.general.flatpak` installs the apps. Both use
-  `method: system`, so the remote and apps are managed system-wide and the
-  play needs `become: true`. Passwordless sudo is not available on this host,
-  but the become password is provided by `ansible_become_password` from the
-  vault-encrypted `vault/secrets.yml` (loaded via `vars_files`), so `-K` is
-  normally unnecessary. If the vault password file is missing, fall back to
-  `-K`/`--ask-become-pass`.
+  `method: user`, so the remote and apps are managed per-user and the play does
+  not need `become` or the vault become password. The system-level `flathub`
+  remote (added by Fedora, marked `filtered`) is unrelated to this playbook and
+  must not be touched by it.
 - `vault/secrets.yml` is an Ansible Vault (AES256) encrypted vars file, and
   `vault/.vault-password` holds its decryption password. Never commit the
   password file or plaintext secrets; `.gitignore` already excludes
