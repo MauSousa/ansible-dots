@@ -68,6 +68,7 @@
         repo: "{{ neovim_repo }}"
         dest: "{{ neovim_src_dir }}"
         version: "{{ neovim_version }}"
+        depth: 1
         update: true
         force: true
       register: neovim_checkout
@@ -78,7 +79,7 @@
 
     - name: Build and install Neovim to {{ neovim_install_prefix }}
       ansible.builtin.shell:
-        cmd: "rm -rf build && make CMAKE_BUILD_TYPE=Release CMAKE_INSTALL_PREFIX={{ neovim_install_prefix }} install"
+        cmd: "make -j$(nproc) CMAKE_BUILD_TYPE=Release CMAKE_INSTALL_PREFIX={{ neovim_install_prefix }} install"
         chdir: "{{ neovim_src_dir }}"
       when:
         - ansible_facts['os_family'] in neovim_supported_families
