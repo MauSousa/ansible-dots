@@ -11,11 +11,19 @@
         state: directory
         mode: "0755"
 
+    - name: Stat font directory
+      ansible.builtin.find:
+        paths: /usr/share/fonts/IosevkaTermNerdFont
+        patterns: '*.ttf'
+      register: iosevkaterm_fonts
+
     - name: Download IosevkaTerm Nerd Font release
       ansible.builtin.get_url:
         url: https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/IosevkaTerm.zip
         dest: /tmp/IosevkaTerm.zip
         mode: "0644"
+        timeout: 600
+      when: iosevkaterm_fonts.matched == 0
 
     - name: Extract fonts into /usr/share/fonts/IosevkaTermNerdFont
       ansible.builtin.unarchive:
@@ -23,6 +31,9 @@
         dest: /usr/share/fonts/IosevkaTermNerdFont
         remote_src: true
       notify: Refresh font cache
+      when:
+        - iosevkaterm_fonts.matched == 0
+        - not ansible_check_mode
 
   handlers:
     - name: Refresh font cache
