@@ -5,6 +5,7 @@
   become: true
   vars_files:
     - ../vault/secrets.yml
+    - ../vars/Flockphp.yml
   tasks:
     - name: Import Flock PHP GPG key
       when: ansible_facts['os_family'] == 'RedHat'
@@ -24,7 +25,100 @@
         state: present
 
     - name: Install flockphp
-      when: ansible_facts['os_family'] == 'RedHat'
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - not ansible_check_mode
       ansible.builtin.dnf:
         name: flockphp
         state: present
+
+    - name: Gather installed packages
+      ansible.builtin.package_facts:
+        manager: pacman
+      when: ansible_facts['os_family'] == 'Archlinux'
+
+    - name: Install Flock PHP on Arch Linux
+      when:
+        - ansible_facts['os_family'] == 'Archlinux'
+        - flockphp_package not in ansible_facts['packages'] | default({})
+        - not ansible_check_mode
+      block:
+        - name: Install Flock PHP build dependencies
+          ansible.builtin.package:
+            name: "{{ flockphp_arch_dependencies }}"
+            state: present
+
+        - name: Resolve the latest Flock PHP release version
+          ansible.builtin.uri:
+            url: https://flockphp.com/download/linux-deb/latest
+            follow_redirects: none
+            status_code: 302
+          register: flockphp_release_redirect
+
+        - name: Set Flock PHP release version
+          ansible.builtin.set_fact:
+            flockphp_version: "{{ (flockphp_release_redirect.location | split('/') | last | split('_'))[1] }}"
+
+        - name: Create Flock PHP package build directory
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: flockphp
+          register: flockphp_build_dir
+          become: false
+
+        - name: Download Flock PHP PKGBUILD files
+          ansible.builtin.get_url:
+            url: "{{ flockphp_pkgbuild_base_url }}/{{ item }}"
+            dest: "{{ flockphp_build_dir.path }}/{{ item }}"
+            mode: "0644"
+          loop: "{{ flockphp_pkgbuild_files }}"
+          become: false
+
+        - name: Pin PKGBUILD to latest Flock PHP release
+          ansible.builtin.replace:
+            path: "{{ flockphp_build_dir.path }}/PKGBUILD"
+            regexp: '^_tag=.*$'
+            replace: "_tag={{ flockphp_version }}"
+          become: false
+
+        - name: Build Flock PHP package
+          ansible.builtin.command:  # noqa: command-instead-of-module
+            cmd: makepkg --noconfirm
+            chdir: "{{ flockphp_build_dir.path }}"
+          become: false
+          changed_when: true
+
+        - name: Find built Flock PHP package
+          ansible.builtin.find:
+            paths: "{{ flockphp_build_dir.path }}"
+            patterns: "{{ flockphp_package }}-*.pkg.tar.zst"
+          register: flockphp_built_package
+          become: false
+
+        - name: Install Flock PHP package
+          community.general.pacman:
+            name: "{{ flockphp_built_package.files | map(attribute='path') | first }}"
+            state: present
+
+      always:
+        - name: Remove Flock PHP package build directory
+          ansible.builtin.file:
+            path: "{{ flockphp_build_dir.path }}"
+            state: absent
+          become: false
+          when: flockphp_build_dir.path is defined
+
+    - name: Enable and start systemd-resolved
+      ansible.builtin.systemd_service:
+        name: systemd-resolved
+        enabled: true
+        state: started
+      when: ansible_facts['os_family'] == 'Archlinux'
+
+    - name: Point /etc/resolv.conf at the systemd-resolved stub resolver
+      ansible.builtin.file:
+        src: "{{ flockphp_resolv_target }}"
+        dest: "{{ flockphp_resolv_conf }}"
+        state: link
+        force: true
+      when: ansible_facts['os_family'] == 'Archlinux'

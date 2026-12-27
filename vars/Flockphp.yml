@@ -1,0 +1,18 @@
+---
+flockphp_package: flockphp-bin
+flockphp_resolv_conf: /etc/resolv.conf
+flockphp_resolv_target: ../run/systemd/resolve/stub-resolv.conf
+flockphp_pkgbuild_base_url: https://raw.githubusercontent.com/flock-php/flock/main/linux/packaging/aur/flockphp
+flockphp_pkgbuild_files:
+  - PKGBUILD
+  - flockphp.install
+  - flockphp.hook
+flockphp_arch_dependencies:
+  - base-devel
+  - systemd
+  - polkit
+  - ca-certificates
+  - nss
+  - gtk4
+  - libadwaita
+  - webkitgtk-6.0
