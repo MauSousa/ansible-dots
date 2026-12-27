@@ -52,5 +52,8 @@
 - name: Flock PHP repository
   ansible.builtin.import_playbook: playbooks/flockphp.yml
 
+- name: Niri installation
+  ansible.builtin.import_playbook: playbooks/niri.yml
+
 - name: Zoxide configuration
   ansible.builtin.import_playbook: playbooks/zoxide.yml

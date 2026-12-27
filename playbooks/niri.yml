@@ -1,0 +1,27 @@
+---
+
+- name: Niri installation
+  hosts: localhost
+  become: true
+  vars_files:
+    - ../vault/secrets.yml
+    - ../vars/Niri.yml
+  tasks:
+    - name: Install Niri and Dux Modular Shell packages
+      ansible.builtin.package:
+        name: "{{ niri_packages }}"
+        state: present
+      when: ansible_facts['os_family'] == 'Archlinux'
+
+- name: Niri user session integration
+  hosts: localhost
+  vars_files:
+    - ../vars/Niri.yml
+  tasks:
+    - name: Enable DMS as a wanted user service of Niri
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        cmd: "systemctl --user add-wants {{ niri_session_target }} {{ niri_session_service }}"
+        creates: "{{ niri_session_wants_dir }}/{{ niri_session_service }}"
+      when:
+        - ansible_facts['os_family'] == 'Archlinux'
+        - not ansible_check_mode
