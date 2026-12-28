@@ -37,6 +37,7 @@ packages:
   - obsidian
   - otf-font-awesome
   - ripgrep
+  - rofi
   - rsync
   - slurp
   - tmux
