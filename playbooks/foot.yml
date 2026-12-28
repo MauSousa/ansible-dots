@@ -1,0 +1,16 @@
+---
+
+- name: Foot configuration
+  hosts: localhost
+  tasks:
+    - name: Remove existing Foot config directory
+      ansible.builtin.file:
+        path: ~/.config/foot
+        state: absent
+
+    - name: Copy Foot configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/foot/"
+        dest: ~/.config/foot
+        directory_mode: "0755"
+        mode: "0644"
