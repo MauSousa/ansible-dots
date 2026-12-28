@@ -1,0 +1,9 @@
+configuration{
+    show-icons: true;
+    terminal: "foot";
+    location: 0;
+    disable-history: false;
+    hide-scrollbar: true;
+}
+
+@theme "/home/mau/.local/share/rofi/themes/spotlight-dark.rasi"
