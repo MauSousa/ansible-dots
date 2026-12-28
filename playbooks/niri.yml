@@ -25,3 +25,56 @@
       when:
         - ansible_facts['os_family'] == 'Archlinux'
         - not ansible_check_mode
+
+- name: Niri configuration
+  hosts: localhost
+  vars_files:
+    - ../vars/Niri.yml
+  tasks:
+    - name: Create Niri config directory
+      ansible.builtin.file:
+        path: "{{ niri_config_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Check for existing Niri config file
+      ansible.builtin.stat:
+        path: "{{ niri_config_dir }}/config.kdl"
+      register: niri_config_stat
+
+    - name: Find existing Niri config backups
+      ansible.builtin.find:
+        paths: "{{ niri_config_dir }}"
+        patterns: "config.kdl.*.bak"
+        file_type: file
+      register: niri_backup_files
+      when: niri_config_stat.stat.exists
+
+    - name: Extract existing Niri backup numbers
+      ansible.builtin.set_fact:
+        niri_backup_numbers: >-
+          {{ niri_backup_files.files
+             | map(attribute='path')
+             | map('regex_replace', '.*config\.kdl\.(\d+)\.bak', '\1')
+             | map('int')
+             | list }}
+      when: niri_config_stat.stat.exists
+
+    - name: Set next Niri backup number
+      ansible.builtin.set_fact:
+        niri_next_backup: "{{ ((niri_backup_numbers | max) if niri_backup_numbers | length > 0 else 0) + 1 }}"
+      when: niri_config_stat.stat.exists
+
+    - name: Backup current Niri config file
+      ansible.builtin.copy:
+        src: "{{ niri_config_dir }}/config.kdl"
+        dest: "{{ niri_config_dir }}/config.kdl.{{ niri_next_backup }}.bak"
+        remote_src: true
+        mode: preserve
+      when: niri_config_stat.stat.exists
+
+    - name: Copy Niri config file
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/niri/config.kdl"
+        dest: "{{ niri_config_dir }}/config.kdl"
+        mode: "0644"

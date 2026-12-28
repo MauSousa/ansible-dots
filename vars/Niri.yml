@@ -12,3 +12,4 @@ niri_packages:
 niri_session_target: niri.service
 niri_session_service: dms.service
 niri_session_wants_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/systemd/user/{{ niri_session_target }}.wants"
+niri_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/niri"
