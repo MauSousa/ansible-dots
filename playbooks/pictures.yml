@@ -1,0 +1,28 @@
+- name: Pictures copy
+  hosts: localhost
+  tasks:
+    - name: Check Pictures directory
+      ansible.builtin.stat:
+        path: "{{ lookup('ansible.builtin.env', 'HOME') }}/Pictures"
+      register: pictures_dir
+
+    - name: List Pictures directory contents
+      ansible.builtin.find:
+        paths: "{{ lookup('ansible.builtin.env', 'HOME') }}/Pictures"
+        file_type: any
+        recurse: false
+      register: pictures_contents
+      when: pictures_dir.stat.exists | default(false)
+
+    - name: Skip playbook when Pictures directory is not empty
+      ansible.builtin.meta: end_play
+      when:
+        - pictures_dir.stat.exists | default(false)
+        - pictures_contents.files | default([]) | length > 0
+
+    - name: Copy Pictures directory to home
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/Pictures/"
+        dest: ~/Pictures/
+        directory_mode: "0755"
+        mode: "0644"
