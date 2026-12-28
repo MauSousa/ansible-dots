@@ -1,0 +1,26 @@
+---
+
+- name: Rofi configuration
+  hosts: localhost
+  tasks:
+    - name: Create Rofi directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - ~/.config/rofi
+        - ~/.local/share/rofi/themes
+
+    - name: Copy Rofi config file
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/rofi/config.rasi"
+        dest: ~/.config/rofi/config.rasi
+        mode: "0644"
+
+    - name: Copy Rofi themes
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/rofi/themes/"
+        dest: ~/.local/share/rofi/themes/
+        directory_mode: "0755"
+        mode: "0644"
