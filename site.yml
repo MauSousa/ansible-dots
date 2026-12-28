@@ -55,5 +55,17 @@
 - name: Niri installation
   ansible.builtin.import_playbook: playbooks/niri.yml
 
+- name: Rofi configuration
+  ansible.builtin.import_playbook: playbooks/rofi.yml
+
+- name: Pictures copy
+  ansible.builtin.import_playbook: playbooks/pictures.yml
+
+- name: Tmux configuration
+  ansible.builtin.import_playbook: playbooks/tmux.yml
+
+- name: Foot configuration
+  ansible.builtin.import_playbook: playbooks/foot.yml
+
 - name: Zoxide configuration
   ansible.builtin.import_playbook: playbooks/zoxide.yml
