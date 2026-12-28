@@ -3,6 +3,7 @@ neovim_repo: "https://github.com/neovim/neovim.git"
 neovim_version: v0.12.7
 neovim_src_dir: /usr/local/src/neovim
 neovim_install_prefix: /usr/local
+neovim_config_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/nvim"
 neovim_supported_families:
   - Archlinux
   - RedHat

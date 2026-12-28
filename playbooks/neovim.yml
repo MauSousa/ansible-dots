@@ -6,83 +6,140 @@
     - ../vault/secrets.yml
     - ../vars/Neovim.yml
   tasks:
-    - name: Check whether Neovim is installed
+    - name: Check whether the Neovim source directory exists
       ansible.builtin.stat:
-        path: "{{ neovim_install_prefix }}/bin/nvim"
-      register: neovim_binary
-      when: ansible_facts['os_family'] in neovim_supported_families
+        path: "{{ neovim_src_dir }}"
+      register: neovim_src_stat
 
-    - name: Get the commit for the Neovim tag {{ neovim_version }}
-      ansible.builtin.command:  # noqa: command-instead-of-module
-        cmd: git ls-remote "{{ neovim_repo }}" "refs/tags/{{ neovim_version }}^{}"
-      register: neovim_remote
-      changed_when: false
-      check_mode: false
-      when: ansible_facts['os_family'] in neovim_supported_families
+    - name: Run Neovim tasks when the source directory is absent
+      when: not neovim_src_stat.stat.exists
+      block:
+        - name: Check whether Neovim is installed
+          ansible.builtin.stat:
+            path: "{{ neovim_install_prefix }}/bin/nvim"
+          register: neovim_binary
+          when: ansible_facts['os_family'] in neovim_supported_families
 
-    - name: Get the local Neovim checkout commit
-      ansible.builtin.command:  # noqa: command-instead-of-module
-        cmd: git -C "{{ neovim_src_dir }}" rev-parse HEAD
-      register: neovim_local
-      changed_when: false
-      failed_when: false
-      check_mode: false
-      when: ansible_facts['os_family'] in neovim_supported_families
+        - name: Get the commit for the Neovim tag {{ neovim_version }}
+          ansible.builtin.command:  # noqa: command-instead-of-module
+            cmd: git ls-remote "{{ neovim_repo }}" "refs/tags/{{ neovim_version }}^{}"
+          register: neovim_remote
+          changed_when: false
+          check_mode: false
+          when: ansible_facts['os_family'] in neovim_supported_families
 
-    - name: Set the Neovim rebuild flag
+        - name: Get the local Neovim checkout commit
+          ansible.builtin.command:  # noqa: command-instead-of-module
+            cmd: git -C "{{ neovim_src_dir }}" rev-parse HEAD
+          register: neovim_local
+          changed_when: false
+          failed_when: false
+          check_mode: false
+          when: ansible_facts['os_family'] in neovim_supported_families
+
+        - name: Set the Neovim rebuild flag
+          ansible.builtin.set_fact:
+            neovim_rebuild: "{{ (neovim_remote.stdout | trim) != (neovim_local.stdout | default('') | trim) or not neovim_binary.stat.exists }}"
+          when: ansible_facts['os_family'] in neovim_supported_families
+
+        - name: Install Neovim build dependencies on Archlinux
+          ansible.builtin.package:
+            name:
+              - base-devel
+              - cmake
+              - ninja
+              - curl
+              - git
+            state: present
+          when:
+            - ansible_facts['os_family'] == 'Archlinux'
+            - neovim_rebuild | default(false)
+
+        - name: Install Neovim build dependencies on Fedora
+          ansible.builtin.dnf:
+            name:
+              - ninja-build
+              - cmake
+              - gcc
+              - make
+              - gettext
+              - curl
+              - glibc-gconv-extra
+              - git
+            state: present
+          when:
+            - ansible_facts['os_family'] == 'RedHat'
+            - neovim_rebuild | default(false)
+
+        - name: Clone the Neovim tag {{ neovim_version }}
+          ansible.builtin.git:
+            repo: "{{ neovim_repo }}"
+            dest: "{{ neovim_src_dir }}"
+            version: "{{ neovim_version }}"
+            depth: 1
+            update: true
+            force: true
+          register: neovim_checkout
+          when:
+            - ansible_facts['os_family'] in neovim_supported_families
+            - neovim_rebuild | default(false)
+            - not ansible_check_mode
+
+        - name: Build and install Neovim to {{ neovim_install_prefix }}
+          ansible.builtin.shell:
+            cmd: "make -j$(nproc) CMAKE_BUILD_TYPE=Release CMAKE_INSTALL_PREFIX={{ neovim_install_prefix }} install"
+            chdir: "{{ neovim_src_dir }}"
+          when:
+            - ansible_facts['os_family'] in neovim_supported_families
+            - neovim_rebuild | default(false)
+            - not ansible_check_mode
+          changed_when: true
+
+- name: Neovim configuration
+  hosts: localhost
+  vars_files:
+    - ../vars/Neovim.yml
+  tasks:
+    - name: Check for existing Neovim config directory
+      ansible.builtin.stat:
+        path: "{{ neovim_config_dir }}"
+      register: neovim_config_stat
+
+    - name: Find existing Neovim config backups
+      ansible.builtin.find:
+        paths: "{{ neovim_config_dir | dirname }}"
+        patterns: "nvim.*.backup"
+        file_type: directory
+      register: neovim_backup_dirs
+      when: neovim_config_stat.stat.exists
+
+    - name: Extract existing Neovim backup numbers
       ansible.builtin.set_fact:
-        neovim_rebuild: "{{ (neovim_remote.stdout | trim) != (neovim_local.stdout | default('') | trim) or not neovim_binary.stat.exists }}"
-      when: ansible_facts['os_family'] in neovim_supported_families
+        neovim_backup_numbers: >-
+          {{ neovim_backup_dirs.files
+             | map(attribute='path')
+             | map('basename')
+             | map('regex_replace', '^nvim\.(\d+)\.backup$', '\1')
+             | map('int')
+             | list }}
+      when: neovim_config_stat.stat.exists
 
-    - name: Install Neovim build dependencies on Archlinux
-      ansible.builtin.package:
-        name:
-          - base-devel
-          - cmake
-          - ninja
-          - curl
-          - git
-        state: present
-      when:
-        - ansible_facts['os_family'] == 'Archlinux'
-        - neovim_rebuild | default(false)
+    - name: Set next Neovim backup number
+      ansible.builtin.set_fact:
+        neovim_next_backup: "{{ ((neovim_backup_numbers | max) if neovim_backup_numbers | length > 0 else 0) + 1 }}"
+      when: neovim_config_stat.stat.exists
 
-    - name: Install Neovim build dependencies on Fedora
-      ansible.builtin.dnf:
-        name:
-          - ninja-build
-          - cmake
-          - gcc
-          - make
-          - gettext
-          - curl
-          - glibc-gconv-extra
-          - git
-        state: present
-      when:
-        - ansible_facts['os_family'] == 'RedHat'
-        - neovim_rebuild | default(false)
+    - name: Backup current Neovim config directory
+      ansible.builtin.copy:
+        src: "{{ neovim_config_dir }}/"
+        dest: "{{ neovim_config_dir }}.{{ neovim_next_backup }}.backup"
+        remote_src: true
+        mode: preserve
+      when: neovim_config_stat.stat.exists
 
-    - name: Clone or update the Neovim tag {{ neovim_version }}
-      ansible.builtin.git:
-        repo: "{{ neovim_repo }}"
-        dest: "{{ neovim_src_dir }}"
-        version: "{{ neovim_version }}"
-        depth: 1
-        update: true
-        force: true
-      register: neovim_checkout
-      when:
-        - ansible_facts['os_family'] in neovim_supported_families
-        - neovim_rebuild | default(false)
-        - not ansible_check_mode
-
-    - name: Build and install Neovim to {{ neovim_install_prefix }}
-      ansible.builtin.shell:
-        cmd: "make -j$(nproc) CMAKE_BUILD_TYPE=Release CMAKE_INSTALL_PREFIX={{ neovim_install_prefix }} install"
-        chdir: "{{ neovim_src_dir }}"
-      when:
-        - ansible_facts['os_family'] in neovim_supported_families
-        - neovim_rebuild | default(false)
-        - not ansible_check_mode
-      changed_when: true
+    - name: Copy Neovim config directory
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../config/nvim/"
+        dest: "{{ neovim_config_dir }}/"
+        directory_mode: "0755"
+        mode: "0644"
